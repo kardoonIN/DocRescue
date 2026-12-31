@@ -20,6 +20,21 @@ function part(text,name="word/document.xml",method=8,flags=0) {
   h.writeUInt16LE(name.length,26);
   return Buffer.concat([h,Buffer.from(name),data]);
 }
+// Add a central directory to one local record for a recovery without warnings.
+function indexed(record){
+  const name=record.subarray(30,30+record.readUInt16LE(26));
+  const entry=Buffer.alloc(46+name.length),end=Buffer.alloc(22);
+  entry.writeUInt32LE(0x02014b50);
+  entry.writeUInt16LE(20,4);
+  record.copy(entry,6,4,30);
+  name.copy(entry,46);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1,8);
+  end.writeUInt16LE(1,10);
+  end.writeUInt32LE(entry.length,12);
+  end.writeUInt32LE(record.length,16);
+  return Buffer.concat([record,entry,end]);
+}
 let browser,page;
 const network=[];
 before(async()=>{
@@ -131,6 +146,31 @@ test("download names use the current document after reset",async()=>{
     await page.click("#reset");
     assert.equal(await page.textContent("#filename"),"");
   }
+});
+test("Start over describes recovery at focus without announcing document details",async()=>{
+  await load();
+  const reset=page.getByRole("button",{name:"← Start over",exact:true});
+  await page.evaluate(()=>{
+    const button=document.getElementById("reset");
+    button.addEventListener("focus",()=>{
+      window.summaryAtFocus=document.getElementById(button.getAttribute("aria-describedby"))?.textContent;
+    });
+  });
+  async function check(expected){
+    await page.waitForSelector("#reset:focus");
+    assert.equal(await reset.count(),1);
+    assert.equal(await page.evaluate(()=>window.summaryAtFocus),expected);
+    await reset.click();
+    assert.equal(await page.textContent("#summary"),"");
+  }
+  await page.click("#demo");
+  await check("Recovered 1 part. Review needed.");
+  const clean=part(xml("Blue kite"));
+  const choose=buffer=>page.setInputFiles("#file",{name:"kite.docx",mimeType:"application/octet-stream",buffer});
+  await choose(indexed(clean));
+  await check("Recovered 1 part.");
+  await choose(Buffer.concat([clean,part(xml("Tail"),"word/footer1.xml")]));
+  await check("Recovered 2 parts. Review needed.");
 });
 test("sample, both downloads, reset and mobile width",async()=>{
   await page.setViewportSize({width:375,height:780});

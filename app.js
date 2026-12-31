@@ -39,6 +39,9 @@ async function openFile(f) {
       (format === "docx" && parts[0].name !== "word/document.xml");
     byId("preview").textContent = parts.map(p =>
       showSource ? "— " + p.name + " —\n" + p.text : p.text).join("\n\n");
+    const review = notes.length > 0 || parts.some(p => !p.verified);
+    byId("summary").textContent = "Recovered " + parts.length + (parts.length === 1 ? " part." : " parts.") +
+      (review ? " Review needed." : "");
     byId("status").textContent = "";
     byId("intro").hidden = true;
     byId("result").hidden = false;
@@ -64,7 +67,7 @@ drop.ondrop = e => {
 byId("save").onclick = () => download(byId("preview").textContent,"recovered");
 byId("log").onclick = () => download(byId("report").textContent,"report");
 byId("reset").onclick = () => {
-  for (const id of ["report","preview","filename"]) byId(id).textContent = "";
+  for (const id of ["report","preview","filename","summary"]) byId(id).textContent = "";
   byId("result").hidden = true;
   byId("intro").hidden = false;
   byId("choose").focus();
