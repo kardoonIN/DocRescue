@@ -11,6 +11,11 @@ function download(content, suffix) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
+function countCodePoints(text) {
+  let count = 0;
+  for (const _ of text) count++;
+  return count;
+}
 async function openFile(f) {
   if (!f || busy) return;
   busy = true;
@@ -23,8 +28,11 @@ async function openFile(f) {
     if (!parts.length) throw Error("No readable text found. Try another copy.\n" + notes.join("\n"));
     byId("filename").textContent = f.name;
     byId("report").textContent = [
-      ...parts.map(p => p.name + " · " + p.text.length.toLocaleString() +
-        " characters · " + (p.verified ? "checksum matched" : "review needed")),
+      ...parts.map(p => {
+        const count = countCodePoints(p.text);
+        return p.name + " · " + count.toLocaleString() +
+          (count === 1 ? " character · " : " characters · ") + (p.verified ? "checksum matched" : "review needed");
+      }),
       ...notes
     ].join("\n");
     const showSource = parts.length > 1 || format === "pptx" ||

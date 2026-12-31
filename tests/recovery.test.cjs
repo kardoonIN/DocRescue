@@ -64,6 +64,16 @@ test("raw deflate, Unicode, escaping and tabs without a directory", async()=>{
   assert.equal(await read(part(xml("नमस्ते &amp; &lt;script&gt;</w:t><w:tab/><w:t>🌿"))),"नमस्ते & <script>\t🌿");
   assert.match(await page.textContent("#report"),/checksum matched/);
 });
+test("counts Unicode code points and singular character in report and download",async()=>{
+  for (const [text,expected] of [["🌿","1 character"],["A🌿","2 characters"],["abc","3 characters"]]){
+    assert.equal(await read(part(xml(text))),text);
+    const report=await page.textContent("#report");
+    assert.match(report,new RegExp("word/document\\.xml · "+expected+" · checksum matched"));
+    const download=page.waitForEvent("download");
+    await page.click("#log");
+    assert.equal(fs.readFileSync(await (await download).path(),"utf8"),report);
+  }
+});
 test("UTF-16 Word XML with either byte order keeps Unicode and checksum",async()=>{
   const source=Buffer.from("\ufeff"+xml("नमस्ते 🌿"),"utf16le");
   for(const data of [source,Buffer.from(source).swap16()]){
