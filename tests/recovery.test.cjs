@@ -224,6 +224,16 @@ for (const ext of ["odt","odp"]) {
     }
   });
 }
+test("ODT keeps headings and paragraphs in order before an unfinished heading",async()=>{
+  const data=od("<text:h>Title</text:h><text:p>Body</text:p><text:h>lost").split("</office:body>")[0];
+  assert.equal(await read(part(data,"content.xml"),true,"sample.odt"),"Title\nBody");
+  assert.match(await page.textContent("#report"),/review needed/);
+});
+test("ODP keeps a complete heading before a truncated paragraph",async()=>{
+  const data=od("<text:h>Title</text:h><text:p>lost").split("</office:body>")[0];
+  assert.equal(await read(part(data,"content.xml"),true,"sample.odp"),"Title");
+  assert.match(await page.textContent("#report"),/review needed/);
+});
 test("ODP retains complete paragraphs before XML damage",async()=>{
   const data=od("<text:p>Safe</text:p><text:p>lost").split("</office:body>")[0];
   assert.equal(await read(part(data,"content.xml"),true,"sample.odp"),"Safe");

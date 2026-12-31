@@ -132,7 +132,10 @@ function extract(xml, format) {
     if (!opening) throw Error("Missing XML root");
     const paragraphs = [];
     let start = -1;
-    for (const tag of xml.matchAll(/<([/]?)(?:[\w.-]+:)?p(?=[\s>])/g)) {
+    const tags = format === "odt" || format === "odp"
+      ? /<([/]?)(?:[\w.-]+:)?[ph](?=[\s>])/g
+      : /<([/]?)(?:[\w.-]+:)?p(?=[\s>])/g;
+    for (const tag of xml.matchAll(tags)) {
       if (!tag[1]) start = tag.index;
       else if (start >= 0) {
         const end = xml.indexOf(">", tag.index);
