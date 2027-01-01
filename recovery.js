@@ -127,15 +127,28 @@ function extract(xml, format) {
   let doc = parse(xml);
   const partial = !!doc.querySelector("parsererror");
   if (partial) {
-    // Keep only complete Word paragraphs. Retain the original namespace declarations.
+    // Keep complete blocks and retain the original namespace declarations.
     const opening = xml.match(formats[format].root);
     if (!opening) throw Error("Missing XML root");
     const paragraphs = [];
     let start = -1;
-    const tags = format === "odt" || format === "odp"
-      ? /<([/]?)(?:[\w.-]+:)?[ph](?=[\s>])/g
+    const od = format === "odt" || format === "odp";
+    // Keep annotation boundaries while finding blocks. Otherwise an inner
+    // reviewer paragraph can replace its enclosing body paragraph.
+    const tags = od
+      ? /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<(\/?)(?:[^\s<>\/:]+:)?(annotation|p|h)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/g
       : /<([/]?)(?:[\w.-]+:)?p(?=[\s>])/g;
+    let annotationDepth = 0;
     for (const tag of xml.matchAll(tags)) {
+      if (od) {
+        if (!tag[2] || tag[0].endsWith("/>")) continue;
+        if (tag[2] === "annotation") {
+          if (!tag[1]) annotationDepth++;
+          else if (annotationDepth) annotationDepth--;
+          continue;
+        }
+        if (annotationDepth) continue;
+      }
       if (!tag[1]) start = tag.index;
       else if (start >= 0) {
         const end = xml.indexOf(">", tag.index);

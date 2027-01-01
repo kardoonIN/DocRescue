@@ -213,6 +213,18 @@ test("ODT preserves headings, spans, repeated spaces and tabs",async()=>{
   assert.equal(await read(part(data,"content.xml"),true,"sample.odt"),"Title\nA   B\tC\nD");
 });
 for (const ext of ["odt","odp"]) {
+  test(ext+" keeps reviewer notes out of partial recovery and downloads",async()=>{
+    const inline="<text:p>Before<office:annotation><text:p>Reviewer note</text:p></office:annotation>After</text:p>";
+    const note='<o:annotation xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><text:h>Review title</text:h></o:annotation>';
+    const tail="<office:annotation><text:p>Private</text:p>";
+    const data=od(inline+note+"<text:h>Next</text:h>"+tail).split("</office:body>")[0];
+    const expected="BeforeAfter\nNext";
+    assert.equal(await read(part(data,"content.xml"),true,"sample."+ext),expected);
+    assert.match(await page.textContent("#report"),/review needed/);
+    const download=page.waitForEvent("download");
+    await page.click("#save");
+    assert.equal(fs.readFileSync(await (await download).path(),"utf8"),expected);
+  });
   test(ext+" excludes annotation paragraphs and headings from the preview and download",async()=>{
     const inline="<text:p>Before<office:annotation><text:p>Reviewer note</text:p></office:annotation>After</text:p>";
     const note='<o:annotation xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><text:h>Review title</text:h><text:p>More notes</text:p></o:annotation>';
@@ -224,6 +236,13 @@ for (const ext of ["odt","odp"]) {
     }
   });
 }
+test("partial ODT ignores annotation markers in comments and CDATA",async()=>{
+  const body="<office:annotation/><text:p>Keep</text:p><office:annotation>"+
+    "<!-- </office:annotation> --><![CDATA[</office:annotation>]]>"+
+    "<text:p>Private</text:p></office:annotation><text:p>Next</text:p><text:p>lost";
+  const data=od(body).split("</office:body>")[0];
+  assert.equal(await read(part(data,"content.xml"),true,"sample.odt"),"Keep\nNext");
+});
 test("ODT keeps headings and paragraphs in order before an unfinished heading",async()=>{
   const data=od("<text:h>Title</text:h><text:p>Body</text:p><text:h>lost").split("</office:body>")[0];
   assert.equal(await read(part(data,"content.xml"),true,"sample.odt"),"Title\nBody");
